@@ -26,6 +26,38 @@ class JadwalItem {
   }
 }
 
+class LcdConfig {
+  final bool backlight;
+  final String mode; // AUTO, STOK, IKAN, PESAN
+  final String pesan;
+  final bool pesanAktif;
+  final bool animasiIkan;
+
+  const LcdConfig({
+    this.backlight = true,
+    this.mode = 'AUTO',
+    this.pesan = '',
+    this.pesanAktif = false,
+    this.animasiIkan = true,
+  });
+
+  LcdConfig copyWith({
+    bool? backlight,
+    String? mode,
+    String? pesan,
+    bool? pesanAktif,
+    bool? animasiIkan,
+  }) {
+    return LcdConfig(
+      backlight: backlight ?? this.backlight,
+      mode: mode ?? this.mode,
+      pesan: pesan ?? this.pesan,
+      pesanAktif: pesanAktif ?? this.pesanAktif,
+      animasiIkan: animasiIkan ?? this.animasiIkan,
+    );
+  }
+}
+
 class FeederSnapshot {
   final int persenPakan;
   final double jarakCm;
@@ -35,6 +67,7 @@ class FeederSnapshot {
   final int durasiServoMs;
   final List<JadwalItem> jadwalList;
   final bool hasSensorData;
+  final LcdConfig lcdConfig;
 
   const FeederSnapshot({
     required this.persenPakan,
@@ -45,6 +78,7 @@ class FeederSnapshot {
     required this.durasiServoMs,
     required this.jadwalList,
     required this.hasSensorData,
+    required this.lcdConfig,
   });
 
   FeedLevel get level {

@@ -5,6 +5,7 @@ import 'services/firebase_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/feed_control_card.dart';
 import 'widgets/feed_tank_gauge.dart';
+import 'widgets/lcd_control_card.dart';
 import 'widgets/low_feed_banner.dart';
 import 'widgets/schedule_card.dart';
 
@@ -87,6 +88,7 @@ class _FeederDashboardPageState extends State<FeederDashboardPage>
   int _durasiServoMs = 1000;
   bool _isAdjustingSlider = false;
   List<JadwalItem> _jadwalList = [];
+  LcdConfig _lcdConfig = const LcdConfig();
   bool _sudahNotifMenipis = false;
 
   @override
@@ -129,6 +131,7 @@ class _FeederDashboardPageState extends State<FeederDashboardPage>
           _durasiServoMs = snapshot.durasiServoMs;
         }
         _jadwalList = snapshot.jadwalList;
+        _lcdConfig = snapshot.lcdConfig;
       });
 
       if (snapshot.persenPakan < 20 &&
@@ -219,6 +222,42 @@ class _FeederDashboardPageState extends State<FeederDashboardPage>
       await _fetchData();
     } catch (e) {
       _tampilkanPesan('Gagal menghapus jadwal: $e', isError: true);
+    }
+  }
+
+  Future<void> _updateLcd({
+    bool? backlight,
+    String? mode,
+    String? pesan,
+    bool? pesanAktif,
+    bool? animasiIkan,
+    String? successMessage,
+  }) async {
+    final previous = _lcdConfig;
+    setState(() {
+      _lcdConfig = _lcdConfig.copyWith(
+        backlight: backlight,
+        mode: mode,
+        pesan: pesan,
+        pesanAktif: pesanAktif,
+        animasiIkan: animasiIkan,
+      );
+    });
+    try {
+      await _service.updateLcdConfig(
+        backlight: backlight,
+        mode: mode,
+        pesan: pesan,
+        pesanAktif: pesanAktif,
+        animasiIkan: animasiIkan,
+      );
+      if (successMessage != null) {
+        _tampilkanPesan(successMessage);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _lcdConfig = previous);
+      _tampilkanPesan('Gagal memperbarui LCD: $e', isError: true);
     }
   }
 
@@ -471,6 +510,40 @@ class _FeederDashboardPageState extends State<FeederDashboardPage>
                   onAddSchedule: _tambahJadwal,
                   onToggleSchedule: _toggleJadwal,
                   onDeleteSchedule: _hapusJadwal,
+                ),
+
+                const SizedBox(height: 16),
+
+                // Kartu Kontrol Layar LCD 16x2
+                LcdControlCard(
+                  config: _lcdConfig,
+                  persenPakan: _persenPakan,
+                  isFeeding: _sedangMemberiPakan,
+                  onBacklightChanged: (val) => _updateLcd(
+                    backlight: val,
+                    successMessage:
+                        val ? 'Backlight LCD dinyalakan' : 'Backlight LCD dimatikan',
+                  ),
+                  onAnimasiIkanChanged: (val) => _updateLcd(
+                    animasiIkan: val,
+                    successMessage: val
+                        ? 'Animasi ikan diaktifkan'
+                        : 'Animasi ikan dinonaktifkan',
+                  ),
+                  onModeChanged: (mode) => _updateLcd(
+                    mode: mode,
+                    successMessage: 'Mode LCD diubah ke $mode',
+                  ),
+                  onSendMessage: (msg) => _updateLcd(
+                    pesan: msg,
+                    pesanAktif: true,
+                    successMessage: 'Pesan dikirim ke LCD 16×2!',
+                  ),
+                  onClearMessage: () => _updateLcd(
+                    pesan: '',
+                    pesanAktif: false,
+                    successMessage: 'Pesan LCD dihapus',
+                  ),
                 ),
               ],
             ),

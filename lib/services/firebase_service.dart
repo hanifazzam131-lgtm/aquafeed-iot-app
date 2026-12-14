@@ -28,6 +28,9 @@ class FirebaseFeederService {
     final jadwalRaw = data['jadwal'] is Map<String, dynamic>
         ? data['jadwal'] as Map<String, dynamic>
         : <String, dynamic>{};
+    final lcdRaw = data['lcd'] is Map<String, dynamic>
+        ? data['lcd'] as Map<String, dynamic>
+        : <String, dynamic>{};
 
     final int persenBaru =
         ((sensor['persen_pakan'] as num?)?.toInt() ?? 0).clamp(0, 100);
@@ -56,6 +59,18 @@ class FirebaseFeederService {
     });
     parsedJadwal.sort((a, b) => a.jam.compareTo(b.jam));
 
+    final String rawMode = (lcdRaw['mode'] as String?) ?? 'AUTO';
+    const validModes = {'AUTO', 'STOK', 'IKAN', 'PESAN'};
+    final LcdConfig lcdConfig = LcdConfig(
+      backlight: lcdRaw.containsKey('backlight') ? lcdRaw['backlight'] == true : true,
+      mode: validModes.contains(rawMode) ? rawMode : 'AUTO',
+      pesan: (lcdRaw['pesan'] as String?) ?? '',
+      pesanAktif: lcdRaw['pesan_aktif'] == true,
+      animasiIkan: lcdRaw.containsKey('animasi_ikan')
+          ? lcdRaw['animasi_ikan'] == true
+          : true,
+    );
+
     return FeederSnapshot(
       persenPakan: persenBaru,
       jarakCm: jarakBaru,
@@ -65,6 +80,7 @@ class FirebaseFeederService {
       durasiServoMs: durasiBaru,
       jadwalList: parsedJadwal,
       hasSensorData: sensor.isNotEmpty,
+      lcdConfig: lcdConfig,
     );
   }
 
@@ -123,6 +139,33 @@ class FirebaseFeederService {
   Future<void> deleteSchedule(String id) async {
     final res = await http
         .delete(Uri.parse('$baseUrl/feeder/jadwal/$id.json'))
+        .timeout(const Duration(seconds: 6));
+    if (res.statusCode != 200) {
+      throw Exception('HTTP ${res.statusCode}');
+    }
+  }
+
+  Future<void> updateLcdConfig({
+    bool? backlight,
+    String? mode,
+    String? pesan,
+    bool? pesanAktif,
+    bool? animasiIkan,
+  }) async {
+    final Map<String, dynamic> payload = {};
+    if (backlight != null) payload['backlight'] = backlight;
+    if (mode != null) payload['mode'] = mode;
+    if (pesan != null) payload['pesan'] = pesan;
+    if (pesanAktif != null) payload['pesan_aktif'] = pesanAktif;
+    if (animasiIkan != null) payload['animasi_ikan'] = animasiIkan;
+    if (payload.isEmpty) return;
+
+    final res = await http
+        .patch(
+          Uri.parse('$baseUrl/feeder/lcd.json'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(payload),
+        )
         .timeout(const Duration(seconds: 6));
     if (res.statusCode != 200) {
       throw Exception('HTTP ${res.statusCode}');
